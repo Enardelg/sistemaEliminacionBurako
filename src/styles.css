@@ -70,3 +70,17 @@ main{padding:25px}.screen{max-width:1500px;margin:0 auto;min-height:calc(100vh -
 @media(max-width:800px){main{padding:12px}.topbar{grid-template-columns:minmax(0,1fr)}.top-actions,.phase-line{grid-column:1;grid-row:auto;justify-content:flex-start}.hero-screen,.registration,.config-grid,.match-grid,.zones-grid,.podium,.tv-matches{grid-template-columns:minmax(0,1fr)!important}.hero-panel{min-height:0}.machine-3d{height:clamp(220px,45vh,400px)}.section-heading{flex-wrap:wrap}.ranking-scroll{overflow:visible}.ranking-table{min-width:0!important;display:block}.ranking-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.ranking-table tbody,.ranking-table tr{display:block}.ranking-table tr{margin:10px 0;border:1px solid #625a7b;border-radius:12px;background:#151229;padding:10px}.ranking-table td{display:grid;grid-template-columns:minmax(90px,35%) minmax(0,1fr);gap:8px;width:auto!important;border:0!important;border-radius:0!important;padding:7px!important;background:transparent}.ranking-table td::before{color:#d2cbe3;font-size:15px;font-weight:600}.ranking-table td:nth-child(1)::before{content:'Puesto'}.ranking-table td:nth-child(2)::before{content:'Pareja'}.ranking-table td:nth-child(3)::before{content:'Acumulado'}.ranking-table td:nth-child(4)::before{content:'Último resultado'}.ranking-table td:nth-child(5)::before{content:'Estado'}.ranking-table td:nth-child(6)::before{content:'Mesa / rival'}.ranking-table td small{grid-column:2}.registration-list>div{flex-wrap:wrap}.tv-ranking article{grid-template-columns:40px minmax(0,1fr) auto}.tv-ranking article>div:last-child{grid-column:2/-1}.tv-header{font-size:18px}.hand-entry input,.registration input{min-width:0;width:100%}.metric-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.brand strong{font-size:18px}}
 @media(orientation:landscape) and (max-height:600px){.tv-shell{padding:8px 3vw;gap:6px}.tv-content h1{font-size:22px;margin-bottom:6px}.tv-header{font-size:16px}.tv-controls button{font-size:14px;min-height:40px;padding:5px 10px}.tv-matches{grid-template-columns:minmax(0,1fr)}.tv-matches article,.tv-ranking article{padding:8px;font-size:16px}.tv-matches h3,.tv-team strong,.tv-ranking strong{font-size:22px}.tv-team{padding:4px 0}.tv-ranking article{grid-template-columns:40px minmax(0,2fr) minmax(0,1fr) minmax(0,2fr)}.tv-ranking article>div:last-child{grid-column:auto}}
 @media(min-width:1920px){.tv-shell{gap:1.5vh}.tv-content h1{margin-bottom:1.5vh}.tv-ranking{gap:.6vh}.tv-matches{gap:1vw}}
+
+/* Navegación y resultados de la ronda seleccionada */
+.round-results,.round-results .competition-section{scroll-margin-top:190px}
+.round-results>.competition-heading p{color:var(--muted);line-height:1.5}
+.round-results-table .rank-points{white-space:normal;overflow-wrap:anywhere}
+button.flow-step{text-align:left;align-items:flex-start}
+button.flow-step:not(:disabled):hover,button.flow-step:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+button.flow-step[aria-pressed="true"]{outline:3px solid var(--cyan);outline-offset:2px}
+button.flow-step:disabled{cursor:default}
+@media(max-width:800px){
+ .round-results-table td:nth-child(3)::before{content:'Puntos de la ronda'}
+ .round-results-table td:nth-child(4)::before{content:'Acumulado'}
+ .round-results-table td:nth-child(5)::before{content:'Resultado / estado'}
+}
