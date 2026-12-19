@@ -221,3 +221,4 @@ export function roundResults(matches: Match[], competition: Competition, stage: 
     };
   });
 }
+

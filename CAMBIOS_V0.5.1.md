@@ -5,3 +5,4 @@
 - Excel incluye dos hojas nuevas de ranking. Se mantiene la clave de persistencia v0.5.0.
 - No se modifica el algoritmo de cruces ni el podio. Empates de ranking conservan el desempate por ID del motor.
 - Pruebas automatizadas: 8/8.
+

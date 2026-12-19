@@ -5,3 +5,4 @@
 - Distribución inicial por copas con puestos internos y puesto general; pendientes sin puntuación ficticia.
 - Conserva historial y motor anterior para lectura de partidas guardadas.
 - 10 pruebas del motor superadas; TypeScript del motor validado. No se verificó visualmente en navegador.
+

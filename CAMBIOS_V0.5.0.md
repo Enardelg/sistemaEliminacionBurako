@@ -5,3 +5,4 @@
 - Seguimiento de parejas, proyección, historial, guardado local, exportación Excel.
 - Se conservan logo, tokens, CSS original y componentes de animación/audio.
 - Siete pruebas automatizadas del motor incluidas.
+

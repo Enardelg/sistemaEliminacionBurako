@@ -8,3 +8,4 @@
 - Edición histórica conserva resultados compatibles y reemplaza, no duplica, puntuaciones. Excel con acumulados.
 - Correcciones TypeScript, ruta base de GitHub Pages y URL relativa del logo. Clave de persistencia independiente.
 - 20 pruebas del motor correctas; comprobación TypeScript correcta con compilador global. Build Vite y validación visual pendientes por dependencias nativas no disponibles.
+

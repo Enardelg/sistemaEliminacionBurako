@@ -33,7 +33,7 @@ function LotteryBall({ index, active }: { index: number; active: boolean }) {
   );
 }
 
-function Machine({ active }: { active: boolean }) {
+function Machine({ active, localLighting }: { active: boolean; localLighting?: boolean }) {
   const rotor = useRef<THREE.Group>(null);
 
   useFrame((_, delta) => {
@@ -71,18 +71,19 @@ function Machine({ active }: { active: boolean }) {
         <boxGeometry args={[1.35, .4, .12]} />
         <meshStandardMaterial color={colors.cyan} metalness={.82} roughness={.2} />
       </mesh>
-      <Environment preset="city" />
+      {!localLighting && <Environment preset="city" />}
     </group>
   );
 }
 
-export default function BallMachine3D({ active }: { active: boolean }) {
+export default function BallMachine3D({ active, localLighting }: { active: boolean; localLighting?: boolean }) {
   return (
     <div className="machine-3d" aria-label="Bolillero 3D animado">
       <Canvas camera={{ position: [0, .2, 7.6], fov: 42 }} dpr={[1, 1.4]} gl={{ antialias: true, powerPreference: 'high-performance' }}>
-        <Machine active={active} />
+        <Machine active={active} localLighting={localLighting} />
         <OrbitControls enableZoom={false} enablePan={false} autoRotate={!active} autoRotateSpeed={.35} />
       </Canvas>
     </div>
   );
 }
+

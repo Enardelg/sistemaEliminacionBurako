@@ -3,3 +3,4 @@
 - Cruces consecutivos por ranking de ganadoras, con prueba independiente de orden de carga y ambas copas.
 - Correcciones TypeScript y base de GitHub Pages.
 - Almacenamiento separado: comenzar un torneo nuevo; los datos anteriores quedan intactos.
+

@@ -6,3 +6,4 @@
 - Se muestra el máximo operativo calculado según la cantidad de parejas disponibles.
 - Si existe un sobrante global por cantidad impar, se activa la Pareja Comodín Anfitriona.
 - Se preservan Excel, bolillero, sonidos, Sorteo 1, Sorteo 2, cambio obligatorio de zona, control de rivales, fullscreen, puntajes, eliminatorias y animaciones del podio.
+

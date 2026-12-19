@@ -129,3 +129,4 @@ test('resultados parciales: sin confundir cero con pendiente ni perder acumulado
   assert.equal(rows.find(r=>r.id===q.teamBId).accumulated,98);
   assert.ok(rows.filter(r=>!r.finished).every(r=>r.position===undefined && r.score===undefined && r.accumulated===100));
 });
+

@@ -5,3 +5,4 @@ export type Competition = 'principal' | 'segunda';
 export type Hand = { a: number; b: number };
 export type Match = { id: string; competition: Competition; stage: number; table: number; teamAId: string; teamBId: string; hands: Hand[]; finalScore?: Hand };
 export type TournamentPhase = 'setup' | 'draw1' | 'playoffs' | 'podium';
+

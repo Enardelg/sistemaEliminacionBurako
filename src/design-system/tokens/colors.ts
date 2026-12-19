@@ -21,3 +21,4 @@ export const colors = {
   border: 'rgba(159, 102, 255, 0.34)',
   borderStrong: 'rgba(40, 215, 255, 0.66)',
 } as const;
+

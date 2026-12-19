@@ -84,3 +84,4 @@ button.flow-step:disabled{cursor:default}
  .round-results-table td:nth-child(4)::before{content:'Acumulado'}
  .round-results-table td:nth-child(5)::before{content:'Resultado / estado'}
 }
+

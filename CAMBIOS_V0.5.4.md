@@ -5,3 +5,4 @@
 - Confirmación explícita si cambian cruces posteriores; conservación de resultados compatibles y archivo de los incompatibles.
 - Historial de correcciones persistente y exportación Excel.
 - Pruebas de regresión del motor y comprobación de TypeScript.
+

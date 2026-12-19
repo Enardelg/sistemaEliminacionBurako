@@ -19,3 +19,4 @@ export default function TVView({matches,teams,onExit,onFullscreen}:{matches:Matc
  useEffect(()=>{if(!auto)return;const id=window.setInterval(()=>setPage(p=>(p+1)%count),12000);return()=>window.clearInterval(id)},[auto,count]);
  return <div className="tv-shell"><header className="tv-header"><b>CODE COFFEE · BURAKO</b><span>{matches.filter(outcome).length} de {matches.length} mesas asignadas finalizadas</span></header><div className="tv-controls"><button onClick={onExit}>Administrar</button><button onClick={onFullscreen}>Pantalla completa</button><button onClick={()=>setAuto(v=>!v)}>{auto?'Pausar rotación':'Rotación automática'}</button></div><main className="tv-content"><h1>{pages[current]?.title??'Esperando sorteo'}</h1>{pages[current]?.body}</main><footer className="tv-controls"><button onClick={()=>setPage((current+count-1)%count)}>Anterior</button><b>{current+1} / {count}</b><button onClick={()=>setPage((current+1)%count)}>Siguiente</button></footer></div>;
 }
+
