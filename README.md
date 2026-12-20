@@ -1,4 +1,4 @@
-# Code Coffee · Burako Tournament Manager v0.6.4
+# Code Coffee · Burako Tournament Manager v0.6.6
 
 Aplicación React, TypeScript y Vite para administrar y proyectar torneos de Burako. Conserva el modo de eliminación directa y el modo por zonas.
 
@@ -47,7 +47,10 @@ El botón de pantalla completa está disponible en la administración y modo TV 
 - Activación disponible antes de confirmar cualquier final de zona. Las finales pendientes normales se sustituyen, nunca se borran resultados de finales confirmadas.
 - Se disputan tres partidos clasificatorios por pareja, 36 encuentros en total. Para cada zona clasifica únicamente la pareja de mayor acumulado, con desempate por mejor partido individual y mano adicional repetible.
 - Los seis campeones se ordenan por esos mismos criterios (incluida la Zona F); se generan tres finales: 1° vs 2°, 3° vs 4° y 5° vs 6°.
-- Gana cada final quien obtiene mayor puntaje en ese partido. Si empatan, mano adicional sin suma al acumulado.
-- El podio general se ordena entre los tres ganadores por acumulado de cuatro partidos, mejor partido individual y mano adicional. No se premian perdedores de la final.
+- Cada final aporta el puntaje de ambos representantes al ranking general, incluso si se produce empate en la mesa.
+- Desde v0.6.6, el ranking general incluye a los seis representantes y se ordena únicamente por los puntos del cuarto partido, sin importar el resultado de su mesa. Los tres primeros reciben el podio. Si hay empate que afecte al podio, mano adicional sin sumar puntos. El acumulado clasificatorio solo determina representantes y cruces.
 - Total: 39 partidos. Dashboard, filtros, TV y Excel incorporan Zona F y las finales interzonales. La modalidad normal permanece en cinco zonas y 35 partidos.
 - Se conserva la misma clave de almacenamiento local. Exportar los resultados antes de actualizar y no borrar los datos del navegador.
+
+## v0.6.6 — Ranking de los seis representantes
+El ranking general y el podio (también en TV y Excel) usan exclusivamente los puntajes de la cuarta ronda en modo de emergencia. La modalidad normal no cambia. Se conservan partidas y almacenamiento local de versiones anteriores. Los empates que afecten al podio se resuelven mediante mano adicional; pueden existir posiciones compartidas fuera del podio.
