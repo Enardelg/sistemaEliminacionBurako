@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createZones,saveZoneScore,saveTie,qualifyingRank,finalists,finalRank,champions,pendingTies,podiumZones,general} from '../src/zones.ts';
+import {createZones,saveZoneScore,saveTie,qualifyingRank,finalists,finalRank,champions,pendingTies,podiumZones,general,addEmergencyZone,emergencyMode,totalMatches,interzoneRank,matchFinalRank,finalScope,rowsFor} from '../src/zones.ts';
 const teams=Array.from({length:20},(_,i)=>({id:'p'+i,name:'Pareja '+i,players:['A'+i,'B'+i]}));
 const byZone=(s,z)=>s.matches.filter(m=>m.zone===z.id&&m.round<4);
 function regular(s,fn){for(const m of s.matches.filter(x=>x.round<4))s=saveZoneScore(s,m.id,fn(m,s));return s}
@@ -64,3 +64,78 @@ test('correcciones recalculan y preservan final compatible; invalidan final con 
  const third=z.teamIds[2],x=byZone(s,z).find(m=>m.a===third||m.b===third);revised=saveZoneScore(s,x.id,{a:x.a===third?5000:x.score.a,b:x.b===third?5000:x.score.b});assert.ok(revised.matches.find(m=>m.id===f.id).a===third||revised.matches.find(m=>m.id===f.id).b===third);assert.equal(revised.matches.find(m=>m.id===f.id).score,undefined);assert.deepEqual(s.matches.find(m=>m.id===f.id).score,{a:100,b:200});
 });
 test('enteros negativos y empates válidos en clasificación; rechaza decimales',()=>{let s=createZones(teams),m=s.matches[0];assert.throws(()=>saveZoneScore(s,m.id,{a:1.5,b:0}));s=saveZoneScore(s,m.id,{a:-100,b:-100});assert.equal(s.matches.find(x=>x.id===m.id).score.a,-100)});
+
+
+const extra=Array.from({length:4},(_,i)=>({id:'extra'+i,name:'Extra '+i,players:['X'+i,'Y'+i]}));
+function emergencyScores(s,top=[600,500,400,300,200,100]){
+ return regular(s,(m,s)=>{
+  const z=s.zones.find(z=>z.id===m.zone),base=top[s.zones.indexOf(z)];
+  return {a:base-z.teamIds.indexOf(m.a)*10,b:base-z.teamIds.indexOf(m.b)*10};
+ });
+}
+test('agregar zona F conserva todas las parejas, mesas y puntajes previos sin reiniciar',()=>{
+ let s=createZones(teams);const m=s.matches[0];s=saveZoneScore(s,m.id,{a:400,b:-100});
+ const next=addEmergencyZone(s,extra);
+ assert.ok(emergencyMode(next));assert.equal(totalMatches(next),39);assert.equal(next.matches.length,36);
+ assert.deepEqual(next.zones.slice(0,5),s.zones);assert.deepEqual(next.matches.slice(0,30),s.matches);
+ assert.equal(new Set(next.zones.flatMap(z=>z.teamIds)).size,24);
+ assert.throws(()=>addEmergencyZone(next,extra));assert.throws(()=>addEmergencyZone(s,extra.slice(1)));
+ assert.throws(()=>addEmergencyZone(s,[...extra.slice(0,3),teams[0]]));
+ assert.equal(createZones([...teams,...extra]).zones.length,6);
+});
+test('emergencia: clasifica un campeón por zona y cruza seis por puntaje, incluyendo zona F',()=>{
+ // F puede ser el primer campeón y no se fuerza al sexto lugar.
+ let s=emergencyScores(addEmergencyZone(createZones(teams),extra),[500,400,300,200,100,600]);
+ assert.equal(champions(s).length,6);assert.equal(s.matches.length,39);
+ const seed=interzoneRank(s).rows.map(r=>r.id);
+ assert.equal(seed[0],s.zones[5].teamIds[0]);
+ const finals=s.matches.filter(m=>m.round===4);
+ assert.deepEqual(finals.map(m=>[m.a,m.b]),[[seed[0],seed[1]],[seed[2],seed[3]],[seed[4],seed[5]]]);
+ assert.equal(finals[0].zone,'F');assert.equal(finals[0].zoneB,'A');
+ assert.equal(podiumZones(s),undefined);
+ for(const m of finals)s=saveZoneScore(s,m.id,{a:-50,b:50});
+ const pod=podiumZones(s);assert.equal(pod.length,3);
+ assert.deepEqual(pod.map(r=>r.id),[seed[1],seed[3],seed[5]]);
+ assert.equal(rowsFor(s,s.zones[0],4).find(r=>r.id===seed[1]).scores[3],50);
+});
+test('emergencia reemplaza finales normales pendientes pero protege las ya disputadas',()=>{
+ let s=normal(createZones(teams));assert.equal(s.matches.length,35);
+ const next=addEmergencyZone(s,extra);assert.equal(next.matches.length,36);assert.equal(next.matches.filter(m=>m.round===4).length,0);
+ const m=s.matches.find(m=>m.round===4);s=saveZoneScore(s,m.id,{a:100,b:200});
+ assert.throws(()=>addEmergencyZone(s,extra),/final de zona/);
+});
+test('emergencia: empate por primer lugar de zona exige mano extra',()=>{
+ let s=addEmergencyZone(createZones(teams),extra),z=s.zones[0];
+ for(const m of byZone(s,z))s=saveZoneScore(s,m.id,{a:100,b:100});
+ assert.equal(finalists(s,z),undefined);
+ const g=pendingTies(s).find(g=>g.scope==='A:clasificacion');
+ s=saveTie(s,g,Object.fromEntries(g.ids.map((id,i)=>[id,10-i])));
+ assert.equal(finalists(s,z).length,1);assert.equal(champions(s)[0].id,g.ids[0]);assert.equal(champions(s)[0].points,300);
+});
+test('emergencia: empate interzonal bloquea cruces hasta resolución',()=>{
+ let s=emergencyScores(addEmergencyZone(createZones(teams),extra),[600,600,400,300,200,100]);
+ assert.equal(s.matches.filter(m=>m.round===4).length,0);
+ const g=pendingTies(s).find(g=>g.scope==='interzonas');assert.ok(g);
+ s=saveTie(s,g,{[g.ids[0]]:1,[g.ids[1]]:0});
+ assert.equal(s.matches.filter(m=>m.round===4).length,3);
+});
+test('emergencia: final empatada exige mano adicional y conserva acumulados',()=>{
+ let s=emergencyScores(addEmergencyZone(createZones(teams),extra));
+ const m=s.matches.find(m=>m.round===4);
+ s=saveZoneScore(s,m.id,{a:0,b:0});
+ const g=pendingTies(s).find(g=>g.scope===finalScope(m));assert.ok(g);
+ assert.equal(general(s).rows.length,0);
+ s=saveTie(s,g,{[m.a]:-10,[m.b]:0});
+ assert.equal(matchFinalRank(s,s.matches.find(x=>x.id===m.id))?.rows[0].id,m.b);
+ assert.equal(general(s).rows[0].points,1500);
+});
+test('emergencia: corregir clasificatoria elimina final incompatible y sus desempates',()=>{
+ let s=emergencyScores(addEmergencyZone(createZones(teams),extra));
+ const m=s.matches.find(m=>m.round===4);s=saveZoneScore(s,m.id,{a:30,b:30});
+ const g=pendingTies(s).find(g=>g.scope===finalScope(m));s=saveTie(s,g,{[m.a]:10,[m.b]:0});
+ const z=s.zones.find(z=>z.id===m.zone),rival=z.teamIds[1],x=byZone(s,z).find(m=>m.a===rival||m.b===rival);
+ s=saveZoneScore(s,x.id,{a:x.a===rival?9000:x.score.a,b:x.b===rival?9000:x.score.b});
+ assert.ok(s.matches.filter(m=>m.round===4).some(m=>m.a===rival||m.b===rival));
+ assert.ok(!s.matches.some(m=>m.round===4&&(m.a===rival||m.b===rival)&&m.score));
+ assert.ok(!s.ties.some(t=>t.scope===g.scope));
+});

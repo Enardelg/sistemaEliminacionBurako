@@ -1,4 +1,4 @@
-# Code Coffee · Burako Tournament Manager v0.6.3
+# Code Coffee · Burako Tournament Manager v0.6.4
 
 Aplicación React, TypeScript y Vite para administrar y proyectar torneos de Burako. Conserva el modo de eliminación directa y el modo por zonas.
 
@@ -40,3 +40,14 @@ El modo de eliminación directa conserva sus reglas y almacenamiento preexistent
 
 ## v0.6.2: pantalla completa
 El botón de pantalla completa está disponible en la administración y modo TV de ambas modalidades; cambia de texto e icono al entrar o salir, incluso mediante Escape o controles nativos. Depende del soporte de la Fullscreen API del navegador.
+
+
+## v0.6.4 — Modo de emergencia
+- Desde el torneo por zonas iniciado, seleccionar **Agregar Zona F** e inscribir cuatro parejas nuevas. Las cinco zonas originales, sus mesas, participantes y resultados clasificatorios se conservan. También se permite iniciar directamente con 24 parejas; las últimas cuatro forman la Zona F.
+- Activación disponible antes de confirmar cualquier final de zona. Las finales pendientes normales se sustituyen, nunca se borran resultados de finales confirmadas.
+- Se disputan tres partidos clasificatorios por pareja, 36 encuentros en total. Para cada zona clasifica únicamente la pareja de mayor acumulado, con desempate por mejor partido individual y mano adicional repetible.
+- Los seis campeones se ordenan por esos mismos criterios (incluida la Zona F); se generan tres finales: 1° vs 2°, 3° vs 4° y 5° vs 6°.
+- Gana cada final quien obtiene mayor puntaje en ese partido. Si empatan, mano adicional sin suma al acumulado.
+- El podio general se ordena entre los tres ganadores por acumulado de cuatro partidos, mejor partido individual y mano adicional. No se premian perdedores de la final.
+- Total: 39 partidos. Dashboard, filtros, TV y Excel incorporan Zona F y las finales interzonales. La modalidad normal permanece en cinco zonas y 35 partidos.
+- Se conserva la misma clave de almacenamiento local. Exportar los resultados antes de actualizar y no borrar los datos del navegador.

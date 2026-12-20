@@ -1,10 +1,10 @@
 import type { Team, Hand } from './types';
 import { shuffle } from './tournament.ts';
 
-export type ZoneId = 'A' | 'B' | 'C' | 'D' | 'E';
+export type ZoneId = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 export const ZONES: ZoneId[] = ['A','B','C','D','E'];
 export type Zone = { id: ZoneId; teamIds: string[] };
-export type ZoneMatch = { id: string; zone: ZoneId; round: 1|2|3|4; table: number; a: string; b: string; score?: Hand };
+export type ZoneMatch = { id: string; zone: ZoneId; zoneB?: ZoneId; round: 1|2|3|4; table: number; a: string; b: string; score?: Hand };
 export type Tie = { scope: string; ids: string[]; scores: Record<string, number> };
 export type ZoneState = { zones: Zone[]; matches: ZoneMatch[]; ties: Tie[] };
 export type Row = { id: string; points: number; best: number; played: number; scores: (number|undefined)[] };
@@ -12,8 +12,26 @@ export type TieGroup = { scope: string; ids: string[]; start: number };
 const patterns = [[[0,1],[2,3]],[[0,2],[1,3]],[[0,3],[1,2]]] as const;
 const validScore = (n: number) => Number.isSafeInteger(n) && Math.abs(n) <= 1000000;
 
+export const emergencyMode=(s:ZoneState)=>s.zones.some(z=>z.id==='F');
+export const totalMatches=(s:ZoneState)=>s.zones.length*6+(emergencyMode(s)?s.zones.length/2:s.zones.length);
+export const matchInZone=(m:ZoneMatch,z:ZoneId)=>m.zone===z||m.zoneB===z;
+export const finalScope=(m:ZoneMatch)=>m.zoneB?m.id+':final':m.zone+':final';
+function zoneFixtures(z:Zone,i:number):ZoneMatch[]{
+ return patterns.flatMap((pairs,r)=>pairs.map(([a,b],j)=>({
+    id:`${z.id}-${r+1}-${j+1}`,zone:z.id,round:(r+1) as 1|2|3,table:i*2+j+1,a:z.teamIds[a],b:z.teamIds[b]
+ })));
+}
+export function addEmergencyZone(s:ZoneState,teams:Team[]):ZoneState{
+ if(emergencyMode(s)||s.zones.length!==5)throw Error('Ya existe una zona de emergencia.');
+ const existing=new Set(s.zones.flatMap(z=>z.teamIds));
+ if(teams.length!==4||new Set(teams.map(t=>t.id)).size!==4||teams.some(t=>existing.has(t.id)))throw Error('Se requieren cuatro parejas nuevas y únicas.');
+ if(s.matches.some(m=>m.round===4&&m.score))throw Error('No se puede activar después de confirmar una final de zona.');
+ const z:Zone={id:'F',teamIds:shuffle(teams).map(t=>t.id)};
+ return {...s,zones:[...s.zones,z],matches:[...s.matches.filter(m=>m.round<4),...zoneFixtures(z,5)],ties:s.ties.filter(t=>t.scope.endsWith(':clasificacion'))};
+}
 export function createZones(teams: Team[]): ZoneState {
-  if (teams.length !== 20 || new Set(teams.map(t=>t.id)).size !== 20) throw new Error('Se requieren exactamente 20 parejas únicas.');
+  if (teams.length === 24) return addEmergencyZone(createZones(teams.slice(0,20)),teams.slice(20));
+  if (teams.length !== 20 || new Set(teams.map(t=>t.id)).size !== 20) throw new Error('Se requieren 20 o 24 parejas únicas.');
   const ids = shuffle(teams).map(t=>t.id);
   const zones = ZONES.map((id,i)=>({id,teamIds:ids.slice(i*4,i*4+4)}));
   const matches: ZoneMatch[] = zones.flatMap((z,i)=>patterns.flatMap((pairs,r)=>pairs.map(([a,b],j)=>({
@@ -24,7 +42,7 @@ export function createZones(teams: Team[]): ZoneState {
 export function rowsFor(s: ZoneState, z: Zone, through=3): Row[] {
   return z.teamIds.map(id=>{
     const scores = Array.from({length:through},(_,i)=>{
-      const m=s.matches.find(m=>m.zone===z.id&&m.round===i+1&&(m.a===id||m.b===id));
+      const m=s.matches.find(m=>matchInZone(m,z.id)&&m.round===i+1&&(m.a===id||m.b===id));
       return m?.score ? (m.a===id?m.score.a:m.score.b) : undefined;
     });
     const played=scores.filter((x):x is number=>x!==undefined);
@@ -56,37 +74,71 @@ export const prelimComplete=(s:ZoneState,z:Zone)=>s.matches.filter(m=>m.zone===z
 export function finalists(s:ZoneState,z:Zone): string[]|undefined{
   if(!prelimComplete(s,z))return;
   const r=qualifyingRank(s,z);
-  if(r.unresolved.some(g=>g.start<=2&&g.start+g.ids.length-1>2))return;
-  return r.rows.slice(0,2).map(r=>r.id);
+  const count=emergencyMode(s)?1:2;
+  if(r.unresolved.some(g=>g.start<=count&&g.start+g.ids.length-1>count))return;
+  return r.rows.slice(0,count).map(r=>r.id);
 }
 export function finalRank(s:ZoneState,z:Zone){
+  if(emergencyMode(s))return;
   const m=s.matches.find(m=>m.zone===z.id&&m.round===4);
   if(!m?.score)return;
   // La final decide la zona; el acumulado se conserva para el podio general.
   return rank(rowsFor(s,z,4).filter(r=>r.id===m.a||r.id===m.b),`${z.id}:final`,s.ties,r=>[r.scores[3]!,0]);
 }
 export function champions(s:ZoneState): (Row & {zone:ZoneId})[]{
+  if(emergencyMode(s))return s.zones.flatMap(z=>{
+    const id=finalists(s,z)?.[0];
+    const row=qualifyingRank(s,z).rows.find(r=>r.id===id);
+    return row?[{...row,zone:z.id}]:[];
+  });
   return s.zones.flatMap(z=>{const r=finalRank(s,z);return r&&!r.unresolved.some(g=>g.start===1)?[{...r.rows[0],zone:z.id}]:[];});
 }
+export const interzoneRank=(s:ZoneState)=>rank(champions(s),'interzonas',s.ties);
+export function matchFinalRank(s:ZoneState,m:ZoneMatch){
+ if(!m.score||m.round!==4)return;
+ const rows=s.zones.flatMap(z=>rowsFor(s,z,4)).filter(r=>r.id===m.a||r.id===m.b);
+ return rank(rows,finalScope(m),s.ties,r=>[r.scores[3]!,0]);
+}
 export function general(s:ZoneState){
-  const c=champions(s);
-  return rank(c,'podio',s.ties);
+  if(!emergencyMode(s))return rank(champions(s),'podio',s.ties);
+  const winners=s.matches.filter(m=>m.round===4).flatMap(m=>{
+   const r=matchFinalRank(s,m);return r&&!r.unresolved.length?[r.rows[0]]:[];
+  });
+  return rank(winners,'podio',s.ties);
 }
 export function pendingTies(s:ZoneState):TieGroup[]{
+  const emergency=emergencyMode(s),count=emergency?1:2;
   const pending=s.zones.flatMap(z=>{
     if(!prelimComplete(s,z))return [];
-    const first=qualifyingRank(s,z).unresolved.filter(g=>g.start<=2&&g.start+g.ids.length-1>2);
+    const first=qualifyingRank(s,z).unresolved.filter(g=>g.start<=count&&g.start+g.ids.length-1>count);
     return [...first,...(finalRank(s,z)?.unresolved.filter(g=>g.start===1)??[])];
   });
-  if(champions(s).length===5)pending.push(...general(s).unresolved.filter(g=>g.start<=3));
+  if(emergency){
+   if(champions(s).length===s.zones.length)pending.push(...interzoneRank(s).unresolved);
+   for(const m of s.matches.filter(m=>m.round===4))pending.push(...(matchFinalRank(s,m)?.unresolved??[]));
+   if(general(s).rows.length===s.zones.length/2)pending.push(...general(s).unresolved);
+  }else if(champions(s).length===s.zones.length)pending.push(...general(s).unresolved.filter(g=>g.start<=3));
   return pending;
 }
 export function podiumZones(s:ZoneState){
-  if(champions(s).length!==5||general(s).unresolved.some(g=>g.start<=3))return undefined;
-  return general(s).rows.slice(0,3);
+  const g=general(s);
+  if(g.rows.length!==(emergencyMode(s)?s.zones.length/2:s.zones.length)||g.unresolved.some(g=>g.start<=3))return undefined;
+  return g.rows.slice(0,3);
 }
 function rebuild(s:ZoneState):ZoneState{
   const matches=s.matches.filter(m=>m.round<4);
+  if(emergencyMode(s)){
+   const seeding=interzoneRank(s);
+   if(seeding.rows.length===s.zones.length&&!seeding.unresolved.length){
+    for(let i=0;i<seeding.rows.length;i+=2){
+     const a=seeding.rows[i],b=seeding.rows[i+1],zone=s.zones.find(z=>z.teamIds.includes(a.id))!.id,zoneB=s.zones.find(z=>z.teamIds.includes(b.id))!.id;
+     const old=s.matches.find(m=>m.round===4&&m.zoneB&&((m.a===a.id&&m.b===b.id)||(m.b===a.id&&m.a===b.id)));
+     const id='inter-'+[zone,zoneB].sort().join('-');
+     matches.push(old?{...old,table:i/2+1}:{id,zone,zoneB,round:4,table:i/2+1,a:a.id,b:b.id});
+    }
+   }
+   return {...s,matches,ties:s.ties.filter(t=>!t.scope.startsWith('inter-')||matches.some(m=>finalScope(m)===t.scope&&t.ids.includes(m.a)&&t.ids.includes(m.b)))};
+  }
   for(const [i,z] of s.zones.entries()){
     const f=finalists(s,z);if(!f)continue;
     const old=s.matches.find(m=>m.zone===z.id&&m.round===4);
@@ -100,7 +152,7 @@ export function saveZoneScore(s:ZoneState,id:string,score:Hand):ZoneState{
   if(!match||!validScore(score.a)||!validScore(score.b))throw new Error('Ingresá puntajes enteros entre −1.000.000 y 1.000.000.');
   if(match.score?.a===score.a&&match.score?.b===score.b)return s;
   // Any correction invalidates tie decisions derived from that data, never other zones.
-  const ties=s.ties.filter(t=>t.scope!=='podio'&&(match.round===4?t.scope!==`${match.zone}:final`:!t.scope.startsWith(match.zone+':')));
+  const ties=s.ties.filter(t=>t.scope!=='podio'&&(match.round===4?t.scope!==finalScope(match):!t.scope.startsWith(match.zone+':')&&t.scope!=='interzonas'));
   return rebuild({...s,ties,matches:s.matches.map(m=>m.id===id?{...m,score:{...score}}:m)});
 }
 export function saveTie(s:ZoneState,group:TieGroup,scores:Record<string,number>):ZoneState{
