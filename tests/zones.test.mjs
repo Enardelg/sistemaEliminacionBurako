@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createZones,saveZoneScore,saveTie,qualifyingRank,finalists,finalRank,champions,pendingTies,podiumZones,general,addEmergencyZone,emergencyMode,totalMatches,interzoneRank,matchFinalRank,finalScope,rowsFor} from '../src/zones.ts';
+import {createZones,saveZoneScore,saveTie,qualifyingRank,finalists,finalRank,champions,pendingTies,podiumZones,general,addEmergencyZone,emergencyMode,totalMatches,interzoneRank,matchFinalRank,finalScope,rowsFor,activeZoneRound,canEnterZoneScore} from '../src/zones.ts';
 const teams=Array.from({length:20},(_,i)=>({id:'p'+i,name:'Pareja '+i,players:['A'+i,'B'+i]}));
 const byZone=(s,z)=>s.matches.filter(m=>m.zone===z.id&&m.round<4);
 function regular(s,fn){for(const m of s.matches.filter(x=>x.round<4))s=saveZoneScore(s,m.id,fn(m,s));return s}
@@ -138,4 +138,25 @@ test('emergencia: corregir clasificatoria elimina final incompatible y sus desem
  assert.ok(s.matches.filter(m=>m.round===4).some(m=>m.a===rival||m.b===rival));
  assert.ok(!s.matches.some(m=>m.round===4&&(m.a===rival||m.b===rival)&&m.score));
  assert.ok(!s.ties.some(t=>t.scope===g.scope));
+});
+
+test('emergencia en ronda 3: conserva 25 resultados y no bloquea A–E por los pendientes de F',()=>{
+ let s=createZones(teams);
+ const preliminary=s.matches.filter(m=>m.round<=2);
+ for(const m of preliminary)s=saveZoneScore(s,m.id,{a:400,b:100});
+ for(const m of s.matches.filter(m=>m.round===3).slice(0,5))s=saveZoneScore(s,m.id,{a:400,b:100});
+ const old=s;
+ s=addEmergencyZone(s,extra);
+ assert.equal(s.matches.filter(m=>m.score).length,25);
+ assert.deepEqual(s.matches.filter(m=>m.zone!=='F'),old.matches.filter(m=>m.round<4));
+ assert.equal(activeZoneRound(s),3);assert.equal(activeZoneRound(s,'F'),1);
+ const pending=s.matches.find(m=>m.zone!=='F'&&m.round===3&&!m.score);
+ const f2=s.matches.find(m=>m.zone==='F'&&m.round===2);
+ assert.equal(canEnterZoneScore(s,pending),true);assert.equal(canEnterZoneScore(s,f2),false);
+ assert.throws(()=>saveZoneScore(s,f2.id,{a:20,b:10}),/rondas anteriores/);
+ s=saveZoneScore(s,pending.id,{a:200,b:100});
+ assert.equal(s.matches.filter(m=>m.score).length,26);
+ for(const m of s.matches.filter(m=>m.zone==='F'&&m.round===1))s=saveZoneScore(s,m.id,{a:30,b:20});
+ assert.equal(activeZoneRound(s,'F'),2);assert.equal(canEnterZoneScore(s,f2),true);
+ assert.equal(s.matches.filter(m=>m.round===4).length,0);
 });

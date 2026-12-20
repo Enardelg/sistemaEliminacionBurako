@@ -13,6 +13,19 @@ const patterns = [[[0,1],[2,3]],[[0,2],[1,3]],[[0,3],[1,2]]] as const;
 const validScore = (n: number) => Number.isSafeInteger(n) && Math.abs(n) <= 1000000;
 
 export const emergencyMode=(s:ZoneState)=>s.zones.some(z=>z.id==='F');
+// En emergencia las zonas completan sus rondas a ritmos independientes.
+export function activeZoneRound(s:ZoneState,zone?:ZoneId):number{
+ const pending=(ids:ZoneId[])=>[1,2,3].find(r=>s.matches.some(m=>ids.includes(m.zone)&&m.round===r&&!m.score));
+ if(!emergencyMode(s))return pending(s.zones.map(z=>z.id))??4;
+ if(zone)return pending([zone])??4;
+ // Mantener la ronda de las zonas originales hasta que terminen y luego ponerse al día con F.
+ return pending(s.zones.filter(z=>z.id!=='F').map(z=>z.id))??pending(['F'])??4;
+}
+export function canEnterZoneScore(s:ZoneState,m:ZoneMatch):boolean{
+ if(m.score)return true;
+ if(m.round===4)return s.matches.filter(x=>x.round<4).every(x=>!!x.score);
+ return m.round<=activeZoneRound(s,m.zone);
+}
 export const totalMatches=(s:ZoneState)=>s.zones.length*6+(emergencyMode(s)?s.zones.length/2:s.zones.length);
 export const matchInZone=(m:ZoneMatch,z:ZoneId)=>m.zone===z||m.zoneB===z;
 export const finalScope=(m:ZoneMatch)=>m.zoneB?m.id+':final':m.zone+':final';
@@ -150,6 +163,7 @@ function rebuild(s:ZoneState):ZoneState{
 export function saveZoneScore(s:ZoneState,id:string,score:Hand):ZoneState{
   const match=s.matches.find(m=>m.id===id);
   if(!match||!validScore(score.a)||!validScore(score.b))throw new Error('Ingresá puntajes enteros entre −1.000.000 y 1.000.000.');
+  if(emergencyMode(s)&&!canEnterZoneScore(s,match))throw Error('Completá las rondas anteriores de esta zona antes de cargar el resultado.');
   if(match.score?.a===score.a&&match.score?.b===score.b)return s;
   // Any correction invalidates tie decisions derived from that data, never other zones.
   const ties=s.ties.filter(t=>t.scope!=='podio'&&(match.round===4?t.scope!==finalScope(match):!t.scope.startsWith(match.zone+':')&&t.scope!=='interzonas'));
