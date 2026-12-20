@@ -85,3 +85,6 @@ button.flow-step:disabled{cursor:default}
  .round-results-table td:nth-child(5)::before{content:'Resultado / estado'}
 }
 
+
+.top-actions .fullscreen-button{width:auto;display:inline-flex;gap:8px;align-items:center;justify-content:center;padding-inline:12px;white-space:normal}
+.tv-controls .fullscreen-button{display:inline-flex;gap:8px;align-items:center;justify-content:center}

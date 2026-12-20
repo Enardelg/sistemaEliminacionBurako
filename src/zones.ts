@@ -31,12 +31,12 @@ export function rowsFor(s: ZoneState, z: Zone, through=3): Row[] {
     return {id,points:played.reduce((a,b)=>a+b,0),best:played.length?Math.max(...played):0,played:played.length,scores};
   });
 }
-export function rank(rows: Row[], scope: string, ties: Tie[]) {
-  const ordered=[...rows].sort((a,b)=>b.points-a.points||b.best-a.best||a.id.localeCompare(b.id));
+export function rank(rows: Row[], scope: string, ties: Tie[], criteria: (r:Row)=>[number,number] = r=>[r.points,r.best]) {
+  const ordered=[...rows].sort((a,b)=>criteria(b)[0]-criteria(a)[0]||criteria(b)[1]-criteria(a)[1]||a.id.localeCompare(b.id));
   const groups: Row[][]=[];
   for(const r of ordered){
     const last=groups.at(-1);
-    if(last&&last[0].points===r.points&&last[0].best===r.best)last.push(r);else groups.push([r]);
+    if(last&&criteria(last[0])[0]===criteria(r)[0]&&criteria(last[0])[1]===criteria(r)[1])last.push(r);else groups.push([r]);
   }
   // Each extra hand refines only the tied group. Equal extra scores require another hand.
   for(const tie of ties.filter(t=>t.scope===scope)){
@@ -62,7 +62,8 @@ export function finalists(s:ZoneState,z:Zone): string[]|undefined{
 export function finalRank(s:ZoneState,z:Zone){
   const m=s.matches.find(m=>m.zone===z.id&&m.round===4);
   if(!m?.score)return;
-  return rank(rowsFor(s,z,4).filter(r=>r.id===m.a||r.id===m.b),`${z.id}:final`,s.ties);
+  // La final decide la zona; el acumulado se conserva para el podio general.
+  return rank(rowsFor(s,z,4).filter(r=>r.id===m.a||r.id===m.b),`${z.id}:final`,s.ties,r=>[r.scores[3]!,0]);
 }
 export function champions(s:ZoneState): (Row & {zone:ZoneId})[]{
   return s.zones.flatMap(z=>{const r=finalRank(s,z);return r&&!r.unresolved.some(g=>g.start===1)?[{...r.rows[0],zone:z.id}]:[];});

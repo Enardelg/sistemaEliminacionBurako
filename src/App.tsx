@@ -1,8 +1,9 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Clock3, Download, FileSpreadsheet, Maximize2, Medal, Minimize2, Play, RefreshCcw, Shuffle, Sparkles, Trophy, Users, Volume2, VolumeX } from 'lucide-react';
+import { ArrowRight, Clock3, Download, FileSpreadsheet, Medal, Play, RefreshCcw, Shuffle, Sparkles, Trophy, Users, Volume2, VolumeX } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import TVView from './components/TVView';
+import FullscreenButton from './components/FullscreenButton';
 import BallMachine3D from './components/BallMachine3D';
 import { roundResults, liveStandings, startTournament, recordFinal, reviseFinal, openingGroups, totals, outcome, stageName, validSize, podium, integerDraft, parseInteger, isDecisiveScore } from './tournament';
 import type { Match, Team, TournamentPhase, ZoneAssignment, Competition } from './types';
@@ -68,30 +69,6 @@ function useTournamentSound() {
   return { enabled, setEnabled, unlock, play };
 }
 
-
-function useFullscreen() {
-  const [isFullscreen, setIsFullscreen] = useState(Boolean(document.fullscreenElement));
-
-  useEffect(() => {
-    const update = () => setIsFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener('fullscreenchange', update);
-    return () => document.removeEventListener('fullscreenchange', update);
-  }, []);
-
-  const toggle = useCallback(async () => {
-    try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen?.();
-      } else {
-        await document.documentElement.requestFullscreen?.();
-      }
-    } catch {
-      // El navegador puede bloquear Fullscreen API en algunos contextos.
-    }
-  }, []);
-
-  return { isFullscreen, toggle };
-}
 
 function Timer({ minutes }: { minutes: number }) {
   const [seconds, setSeconds] = useState(minutes * 60);
@@ -326,7 +303,7 @@ function RankingBoard({ matches, teams, activeStage, selectedStage }: { matches:
 export default function App() {
   const [saved] = useState(restore); const [corrections, setCorrections] = useState<Correction[]>(saved.corrections ?? []); const [teams, setTeams] = useState(saved.teams), [matches, setMatches] = useState(saved.matches), [phase, setPhase] = useState(saved.phase), [minutes, setMinutes] = useState(saved.minutes);
   const [name, setName] = useState(''), [p1, setP1] = useState(''), [p2, setP2] = useState(''), [message, setMessage] = useState(''), [spectator, setSpectator] = useState(false), [viewStage, setViewStage] = useState<number>(), [showRanking, setShowRanking] = useState(true);
-  const inputRef = useRef<HTMLInputElement>(null), sound = useTournamentSound(), fullscreen = useFullscreen();
+  const inputRef = useRef<HTMLInputElement>(null), sound = useTournamentSound();
   const teamMap = useMemo(() => new Map(teams.map(t => [t.id, t])), [teams]);
   const assignments = useMemo(() => matches.filter(m => m.stage === Math.log2(teams.length) && m.competition === 'principal').flatMap(m => [{ teamId: m.teamAId, zone: m.table }, { teamId: m.teamBId, zone: m.table }]), [matches, teams.length]);
   const drawComplete = useCallback(() => setPhase('playoffs'), []);
@@ -383,8 +360,8 @@ export default function App() {
 
   function exportStandings() { const wb = XLSX.utils.book_new(); for (const competition of ['principal', 'segunda'] as const) { const rows = matches.filter(m => m.competition === competition).map(m => ({ Ronda: stageName(m.stage), Mesa: m.table, ParejaA: teamMap.get(m.teamAId)?.name, IntegrantesA: teamMap.get(m.teamAId)?.players.join(' / '), PuntosA: totals(m).a, ParejaB: teamMap.get(m.teamBId)?.name, IntegrantesB: teamMap.get(m.teamBId)?.players.join(' / '), PuntosB: totals(m).b, Ganadora: teamMap.get(outcome(m)?.winnerId || '')?.name, Resultado: outcome(m) ? 'Final' : 'Pendiente' })); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), competition); const rankingRows = liveStandings(matches).filter(r => r.cup === competition && !r.awaitingOpening).map((r, i) => ({ Puesto: i + 1, Pareja: teamMap.get(r.id)?.name, Integrantes: teamMap.get(r.id)?.players.join(' / '), Acumulado: r.score, Ultimo: r.lastScore, Ronda: stageName(r.stage), Estado: r.status, Mesa: r.opponentId ? r.table : undefined, Proximo: r.opponentId ? teamMap.get(r.opponentId)?.name : '' })); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rankingRows), `Ranking ${competition}`); } XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(liveStandings(matches).map(r => ({ Puesto: r.position, Pareja: teamMap.get(r.id)?.name, Acumulado: r.score, Ultimo: r.lastScore, Copa: r.cup, Estado: r.status }))), 'Ranking acumulado'); if (corrections.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(corrections.map(c => ({ Fecha: c.at, Copa: c.competition, Ronda: stageName(c.stage), Mesa: c.table, ParejaA: teamMap.get(c.teamAId)?.name, ParejaB: teamMap.get(c.teamBId)?.name, AnteriorA: c.before.a, AnteriorB: c.before.b, NuevoA: c.after.a, NuevoB: c.after.b, ResultadosSustituidos: c.invalidated.map(m => `${stageName(m.stage)} / ${m.competition} / mesa ${m.table}: ${teamMap.get(m.teamAId)?.name} ${totals(m).a} - ${teamMap.get(m.teamBId)?.name} ${totals(m).b}`).join('; ') }))), 'Correcciones'); XLSX.writeFile(wb, 'resultados-torneo-burako.xlsx'); }
   function reset() { if (!window.confirm('¿Reiniciar el torneo? Se perderán los resultados.')) return; setMatches([]); setCorrections([]); setPhase('setup'); setViewStage(undefined); setSpectator(false); }
-  if (spectator && phase === 'playoffs') return <TVView matches={matches} teams={teamMap} onExit={() => setSpectator(false)} onFullscreen={fullscreen.toggle} />;
-  return <div className={`app-shell ${spectator ? 'spectator' : ''}`}><header className="topbar"><div className="brand"><img src={`${import.meta.env.BASE_URL}code-coffee-logo.jpg`} alt="Code Coffee" /><div><strong>CODE COFFEE</strong><span>TORNEO DE BURAKO</span></div></div><nav className="phase-line" aria-label="Etapas del torneo">{Object.entries(phaseLabels).map(([key, label], i) => <span key={key} aria-current={phase === key ? 'step' : undefined} className={phase === key ? 'active' : i < Object.keys(phaseLabels).indexOf(phase) ? 'completed' : 'pending'}><b>{i + 1}. {label}</b><small>{phase === key ? 'En curso' : i < Object.keys(phaseLabels).indexOf(phase) ? 'Completada' : 'Pendiente'}</small></span>)}</nav><div className="top-actions"><button className="icon-btn" onClick={() => sound.setEnabled(v => !v)} title="Sonido">{sound.enabled ? <Volume2 /> : <VolumeX />}</button><button className="icon-btn" onClick={fullscreen.toggle} title="Pantalla completa">{fullscreen.isFullscreen ? <Minimize2 /> : <Maximize2 />}</button>{phase === 'playoffs' && <button className="icon-btn" onClick={() => setSpectator(v => !v)}>{spectator ? 'Administrar' : 'Modo TV'}</button>}{!spectator && <button className="icon-btn" onClick={reset} title="Reiniciar"><RefreshCcw /></button>}</div></header><main><AnimatePresence mode="wait">
+  if (spectator && phase === 'playoffs') return <TVView matches={matches} teams={teamMap} onExit={() => setSpectator(false)} />;
+  return <div className={`app-shell ${spectator ? 'spectator' : ''}`}><header className="topbar"><div className="brand"><img src={`${import.meta.env.BASE_URL}code-coffee-logo.jpg`} alt="Code Coffee" /><div><strong>CODE COFFEE</strong><span>TORNEO DE BURAKO</span></div></div><nav className="phase-line" aria-label="Etapas del torneo">{Object.entries(phaseLabels).map(([key, label], i) => <span key={key} aria-current={phase === key ? 'step' : undefined} className={phase === key ? 'active' : i < Object.keys(phaseLabels).indexOf(phase) ? 'completed' : 'pending'}><b>{i + 1}. {label}</b><small>{phase === key ? 'En curso' : i < Object.keys(phaseLabels).indexOf(phase) ? 'Completada' : 'Pendiente'}</small></span>)}</nav><div className="top-actions"><button className="icon-btn" onClick={() => sound.setEnabled(v => !v)} title="Sonido">{sound.enabled ? <Volume2 /> : <VolumeX />}</button><FullscreenButton className="icon-btn"/>{phase === 'playoffs' && <button className="icon-btn" onClick={() => setSpectator(v => !v)}>{spectator ? 'Administrar' : 'Modo TV'}</button>}{!spectator && <button className="icon-btn" onClick={reset} title="Reiniciar"><RefreshCcw /></button>}</div></header><main><AnimatePresence mode="wait">
     {phase === 'setup' && <motion.section className="screen hero-screen" key="setup" initial={{ opacity: 0 }} animate={{ opacity: 1 }}><div className="hero-copy"><div className="eyebrow"><Sparkles size={16} /> ELIMINACIÓN DIRECTA · SEGUNDA CHANCE</div><h1>Torneo de <span>Burako</span></h1><p>Inscribí 8, 16 o 32 parejas. Sorteo automático, partidos a cuatro manos iniciales. La pareja con mayor puntaje acumulado gana la mesa.
       En caso de empate, se realizará un desempate..</p><form className="registration" onSubmit={e => { e.preventDefault(); addTeam(); }}><input placeholder="Nombre de pareja (opcional)" value={name} onChange={e => setName(e.target.value)} /><input placeholder="Jugador 1" required value={p1} onChange={e => setP1(e.target.value)} /><input placeholder="Jugador 2" required value={p2} onChange={e => setP2(e.target.value)} /><button className="primary">Agregar pareja</button></form><div className="registration-list">{teams.map((t, i) => <div key={t.id}><b>{i + 1}. {t.name}</b><span>{t.players.join(' · ')}</span><button className="ghost" onClick={() => setTeams(old => old.filter(x => x.id !== t.id))}>Quitar</button></div>)}</div><label className="minute-setting">Minutos del temporizador <MinuteInput minutes={minutes} onChange={setMinutes} /></label><div className="actions"><button className="primary" disabled={!validSize(teams.length)} onClick={begin}><Play /> Iniciar sorteo</button><button className="secondary" onClick={() => inputRef.current?.click()}><FileSpreadsheet /> Cargar Excel</button><button className="secondary" onClick={downloadExcelTemplate}><Download /> Plantilla</button><input hidden ref={inputRef} type="file" accept=".xlsx,.xls,.csv" onChange={e => e.target.files?.[0] && importExcel(e.target.files[0])} /></div>{message && <div className="notice">{message}</div>}</div><div className="hero-panel"><BallMachine3D active /><div className="metric-strip metric-strip-four"><div><Users /><strong>{teams.length}</strong><span>Parejas</span></div><div><Users /><strong>{teams.length * 2}</strong><span>Jugadores</span></div><div><Shuffle /><strong>{Math.floor(teams.length / 2)}</strong><span>Mesas</span></div><div><Clock3 /><strong>{minutes}</strong><span>Minutos</span></div></div></div></motion.section>}
     {phase === 'draw1' && <DrawScreen key="draw1" title="Sorteo de mesas" subtitle="Cada pareja conserva sus integrantes. Los rivales se asignan al azar." assignments={assignments} teams={teams} onComplete={drawComplete} playSound={sound.play} />}

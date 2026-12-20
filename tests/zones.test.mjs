@@ -17,10 +17,29 @@ test('clasificación por puntos y no victorias; finalistas no antes de tres part
  const top=z.teamIds[0], rival=z.teamIds[1];for(const m of byZone(s,z)){const score=id=>id===top?300:id===rival?250:100;s=saveZoneScore(s,m.id,{a:score(m.a),b:score(m.b)})}
  assert.deepEqual(finalists(s,z),[top,rival]);assert.equal(qualifyingRank(s,z).rows[0].points,900);
 });
-test('35 partidos; campeón por acumulado aunque pierda la final; podio de cinco campeones',()=>{
+test('35 partidos; gana la final aunque tenga menor acumulado; podio solo de campeones',()=>{
  let s=normal(createZones(teams));assert.equal(s.matches.length,35);
- for(const [i,z] of s.zones.entries()){const m=s.matches.find(m=>m.zone===z.id&&m.round===4);s=saveZoneScore(s,m.id,{a:100+i*10,b:200});assert.equal(finalRank(s,z).rows[0].id,m.a);assert.equal(champions(s).find(c=>c.zone===z.id).points,1300+i*10)}
- assert.equal(champions(s).length,5);assert.equal(podiumZones(s).length,3);assert.deepEqual(podiumZones(s).map(r=>r.points),[1340,1330,1320]);
+ for(const [i,z] of s.zones.entries()){
+  const m=s.matches.find(m=>m.zone===z.id&&m.round===4);s=saveZoneScore(s,m.id,{a:100,b:200+i*10});
+  const rank=finalRank(s,z);assert.equal(rank.rows[0].id,m.b);assert.ok(rank.rows[0].points<rank.rows[1].points);
+  assert.equal(champions(s).find(c=>c.zone===z.id).points,1100+i*10);
+ }
+ assert.equal(champions(s).length,5);assert.equal(podiumZones(s).length,3);assert.deepEqual(podiumZones(s).map(r=>r.points),[1140,1130,1120]);
+ assert.ok(podiumZones(s).every(r=>champions(s).some(c=>c.id===r.id)));
+});
+test('empate de final con acumulados distintos exige mano extra, incluso si el mejor partido es distinto',()=>{
+ let s=normal(createZones(teams));const z=s.zones[0],m=s.matches.find(m=>m.zone===z.id&&m.round===4);
+ s=saveZoneScore(s,m.id,{a:500,b:500});
+ assert.equal(champions(s).length,0);assert.equal(finalRank(s,z).rows[0].position,1);assert.equal(finalRank(s,z).rows[1].position,1);
+ let g=pendingTies(s).find(g=>g.scope==='A:final');assert.ok(g);
+ s=saveTie(s,g,{[m.a]:50,[m.b]:50});g=pendingTies(s).find(g=>g.scope==='A:final');assert.ok(g);
+ s=saveTie(s,g,{[m.a]:-10,[m.b]:0});assert.equal(champions(s)[0].id,m.b);assert.equal(champions(s)[0].points,1400);
+});
+test('final con negativos: mayor resultado gana, y una corrección cambia al representante',()=>{
+ let s=normal(createZones(teams));const z=s.zones[0],m=s.matches.find(m=>m.zone===z.id&&m.round===4);
+ s=saveZoneScore(s,m.id,{a:-200,b:-100});assert.equal(champions(s)[0].id,m.b);
+ s=saveZoneScore(s,m.id,{a:50,b:-100});assert.equal(champions(s)[0].id,m.a);
+ s=saveZoneScore(s,m.id,{a:0,b:0});assert.equal(champions(s).length,0);assert.ok(pendingTies(s).some(g=>g.scope==='A:final'));
 });
 test('empate de acumulado se resuelve por mejor puntaje individual',()=>{
  let s=createZones(teams);const z=s.zones[0], [a,b,c,d]=z.teamIds;
@@ -38,7 +57,7 @@ test('desempate final mantiene acumulado y define campeón',()=>{
  let s=createZones(teams),z=s.zones[0];const [a,b,c,d]=z.teamIds;const p={[a]:100,[b]:100,[c]:20,[d]:10};for(const m of byZone(s,z))s=saveZoneScore(s,m.id,{a:p[m.a],b:p[m.b]});const m=s.matches.find(m=>m.zone===z.id&&m.round===4);s=saveZoneScore(s,m.id,{a:50,b:50});assert.equal(champions(s).length,0);const g=pendingTies(s).find(g=>g.scope==='A:final');s=saveTie(s,g,{[a]:30,[b]:40});assert.equal(champions(s)[0].id,b);assert.equal(champions(s)[0].points,350);
 });
 test('podio empatado se bloquea hasta mano extra y conserva totales',()=>{
- let s=normal(createZones(teams));for(const m of s.matches.filter(m=>m.round===4))s=saveZoneScore(s,m.id,{a:100,b:100});assert.equal(champions(s).length,5);assert.equal(podiumZones(s),undefined);const g=pendingTies(s).find(g=>g.scope==='podio');assert.equal(g.ids.length,5);s=saveTie(s,g,Object.fromEntries(g.ids.map((id,i)=>[id,50-i])));assert.deepEqual(podiumZones(s).map(r=>r.id),g.ids.slice(0,3));assert.ok(general(s).rows.every(r=>r.points===1300));
+ let s=normal(createZones(teams));for(const m of s.matches.filter(m=>m.round===4))s=saveZoneScore(s,m.id,{a:100,b:90});assert.equal(champions(s).length,5);assert.equal(podiumZones(s),undefined);const g=pendingTies(s).find(g=>g.scope==='podio');assert.equal(g.ids.length,5);s=saveTie(s,g,Object.fromEntries(g.ids.map((id,i)=>[id,50-i])));assert.deepEqual(podiumZones(s).map(r=>r.id),g.ids.slice(0,3));assert.ok(general(s).rows.every(r=>r.points===1300));
 });
 test('correcciones recalculan y preservan final compatible; invalidan final con nuevos rivales',()=>{
  let s=normal(createZones(teams)),z=s.zones[0],f=s.matches.find(m=>m.zone===z.id&&m.round===4);s=saveZoneScore(s,f.id,{a:100,b:200});const m=byZone(s,z).find(m=>m.a===f.a||m.b===f.a);let revised=saveZoneScore(s,m.id,{a:m.score.a+1,b:m.score.b});assert.deepEqual(revised.matches.find(m=>m.id===f.id).score,f.score??{a:100,b:200});
