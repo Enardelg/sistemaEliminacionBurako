@@ -1,4 +1,4 @@
-# Code Coffee · Burako Tournament Manager v0.6.6
+# Code Coffee · Burako Tournament Manager v0.6.7
 
 Aplicación React, TypeScript y Vite para administrar y proyectar torneos de Burako. Conserva el modo de eliminación directa y el modo por zonas.
 
@@ -48,9 +48,15 @@ El botón de pantalla completa está disponible en la administración y modo TV 
 - Se disputan tres partidos clasificatorios por pareja, 36 encuentros en total. Para cada zona clasifica únicamente la pareja de mayor acumulado, con desempate por mejor partido individual y mano adicional repetible.
 - Los seis campeones se ordenan por esos mismos criterios (incluida la Zona F); se generan tres finales: 1° vs 2°, 3° vs 4° y 5° vs 6°.
 - Cada final aporta el puntaje de ambos representantes al ranking general, incluso si se produce empate en la mesa.
-- Desde v0.6.6, el ranking general incluye a los seis representantes y se ordena únicamente por los puntos del cuarto partido, sin importar el resultado de su mesa. Los tres primeros reciben el podio. Si hay empate que afecte al podio, mano adicional sin sumar puntos. El acumulado clasificatorio solo determina representantes y cruces.
+- Desde v0.6.7, el ranking general incluye a los seis representantes y se ordena por el acumulado de las cuatro rondas, sin importar el resultado de su mesa. Los tres primeros reciben el podio. Si hay empate que afecte al podio, mano adicional sin sumar puntos. El acumulado clasificatorio determina representantes y cruces y se suma al cuarto partido para el podio.
 - Total: 39 partidos. Dashboard, filtros, TV y Excel incorporan Zona F y las finales interzonales. La modalidad normal permanece en cinco zonas y 35 partidos.
 - Se conserva la misma clave de almacenamiento local. Exportar los resultados antes de actualizar y no borrar los datos del navegador.
 
 ## v0.6.6 — Ranking de los seis representantes
-El ranking general y el podio (también en TV y Excel) usan exclusivamente los puntajes de la cuarta ronda en modo de emergencia. La modalidad normal no cambia. Se conservan partidas y almacenamiento local de versiones anteriores. Los empates que afecten al podio se resuelven mediante mano adicional; pueden existir posiciones compartidas fuera del podio.
+En v0.6.6, el ranking general y el podio utilizaban exclusivamente los puntajes de la cuarta ronda; esta regla se corrige en v0.6.7. La modalidad normal no cambia. Se conservan partidas y almacenamiento local de versiones anteriores. Los empates que afecten al podio se resuelven mediante mano adicional; pueden existir posiciones compartidas fuera del podio.
+
+## v0.6.7 — Conservación de finales interzonales
+Una vez confirmado un resultado de la cuarta ronda, corregir el acumulado clasificatorio no modifica las mesas si siguen los mismos seis representantes. Si hay un resultado invalidado en el historial, se ofrece Recuperar finales jugadas solo cuando existe una combinación completa e inequívoca que respeta las mesas ya confirmadas. Se requiere confirmación del operador; nunca se transfiere un resultado a rivales diferentes. El ranking muestra por separado rondas 1–3, cuarta ronda y total de cuatro rondas; el podio en emergencia se define por el acumulado de las cuatro rondas entre los seis representantes. Los empates se resuelven por mejor partido individual y, si persisten, por mano adicional.
+
+## v0.6.8 — Vista única de la final interzonal
+La cuarta ronda de emergencia muestra las tres mesas simultáneamente, sin filtros por zona, ordenadas por número de mesa. Cada representante muestra su puesto clasificatorio general. Los cruces nuevos se generan 1.º vs 2.º, 3.º vs 4.º y 5.º vs 6.º por acumulado de las primeras tres rondas. Las mesas ya disputadas se conservan; no se transfieren resultados a otros rivales. Los filtros de las primeras tres rondas y las finales normales siguen disponibles.

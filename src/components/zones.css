@@ -100,3 +100,12 @@
 .z-emergency-inputs{grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
 .z-emergency-inputs input{width:100%;min-width:0}
 @media(max-width:600px){.z-emergency-inputs{grid-template-columns:1fr;gap:8px;border-bottom:1px solid #454154;padding-bottom:12px}}
+
+/* La final interzonal ocupa una sola grilla de tres mesas. */
+.z-final-overview{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:18px 0}
+.z-final-overview h3{margin:0 0 5px;font-size:20px}
+.z-final-overview p{margin:0;color:var(--z-muted);font-size:14px}
+.z-grid.z-interzone-matches{grid-template-columns:repeat(3,minmax(0,1fr))}
+.z-team-name .z-interzone-seed{display:block;color:var(--z-muted);font-weight:700;margin-top:4px}
+@media(max-width:1050px){.z-grid.z-interzone-matches{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:690px){.z-grid.z-interzone-matches{grid-template-columns:minmax(0,1fr)}}

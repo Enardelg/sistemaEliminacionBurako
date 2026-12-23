@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createZones,saveZoneScore,saveTie,qualifyingRank,finalists,finalRank,champions,pendingTies,podiumZones,general,addEmergencyZone,emergencyMode,totalMatches,interzoneRank,matchFinalRank,finalScope,rowsFor,activeZoneRound,canEnterZoneScore} from '../src/zones.ts';
+import {createZones,saveZoneScore,saveTie,qualifyingRank,finalists,finalRank,champions,pendingTies,podiumZones,general,addEmergencyZone,emergencyMode,totalMatches,interzoneRank,matchFinalRank,finalScope,rowsFor,activeZoneRound,canEnterZoneScore,interzoneFixturesLocked,recoverableInterzoneFinals,recoverInterzoneFinals,scoreBreakdown,matchIncludesZone,matchesForRound} from '../src/zones.ts';
 const teams=Array.from({length:20},(_,i)=>({id:'p'+i,name:'Pareja '+i,players:['A'+i,'B'+i]}));
 const byZone=(s,z)=>s.matches.filter(m=>m.zone===z.id&&m.round<4);
 function regular(s,fn){for(const m of s.matches.filter(x=>x.round<4))s=saveZoneScore(s,m.id,fn(m,s));return s}
@@ -97,10 +97,10 @@ test('emergencia: clasifica un campeón por zona y cruza seis por puntaje, inclu
  finals.forEach((m,i)=>{s=saveZoneScore(s,m.id,points[i])});
  const pod=podiumZones(s);assert.equal(pod.length,3);
  // Segundo y tercero pueden salir de cualquier mesa, gane o pierda la pareja.
- assert.deepEqual(pod.map(r=>r.id),[seed[4],seed[5],seed[0]]);
- assert.deepEqual(pod.map(r=>r.scores[3]),[1500,1400,1200]);
+ assert.deepEqual(pod.map(r=>r.id),[seed[0],seed[1],seed[2]]);
+ assert.deepEqual(pod.map(r=>r.points),[3000,2600,2200]);
  assert.equal(general(s).rows.length,6);
- assert.deepEqual(general(s).rows.map(r=>r.scores[3]),[1500,1400,1200,1100,1000,900]);
+ assert.deepEqual(general(s).rows.map(r=>r.scores[3]),[1200,1100,1000,1500,900,1400]);
  assert.equal(rowsFor(s,s.zones[0],4).find(r=>r.id===seed[1]).scores[3],1100);
 });
 test('emergencia reemplaza finales normales pendientes pero protege las ya disputadas',()=>{
@@ -124,39 +124,39 @@ test('emergencia: empate interzonal bloquea cruces hasta resolución',()=>{
  s=saveTie(s,g,{[g.ids[0]]:1,[g.ids[1]]:0});
  assert.equal(s.matches.filter(m=>m.round===4).length,3);
 });
-test('emergencia: empate entre distintas mesas solo se resuelve para el podio general',()=>{
- let s=emergencyScores(addEmergencyZone(createZones(teams),extra));
+function seedEqual(s){
+ const g=pendingTies(s).find(g=>g.scope==='interzonas');
+ return saveTie(s,g,Object.fromEntries(g.ids.map((id,i)=>[id,100-i])));
+}
+test('emergencia: empate de acumulado entre distintas mesas exige mano extra',()=>{
+ let s=seedEqual(emergencyScores(addEmergencyZone(createZones(teams),extra),[600,600,600,300,200,100]));
  const [m,n,p]=s.matches.filter(m=>m.round===4);
  s=saveZoneScore(s,m.id,{a:100,b:90});
  assert.equal(general(s).rows.length,2);assert.equal(podiumZones(s),undefined);
- s=saveZoneScore(s,n.id,{a:100,b:70});
- s=saveZoneScore(s,p.id,{a:0,b:0});
- const g=pendingTies(s).find(g=>g.scope==='podio:interzonal');assert.ok(g);
+ s=saveZoneScore(s,n.id,{a:100,b:70});s=saveZoneScore(s,p.id,{a:0,b:0});
+ const g=pendingTies(s).find(g=>g.scope==='podio:acumulado');assert.ok(g);
  assert.ok(g.ids.includes(m.a)&&g.ids.includes(n.a));
  assert.equal(podiumZones(s),undefined);
  assert.ok(!pendingTies(s).some(g=>g.scope===finalScope(p)));
  s=saveTie(s,g,{[m.a]:-10,[n.a]:0});
  assert.deepEqual(podiumZones(s).map(r=>r.id),[n.a,m.a,m.b]);
- assert.deepEqual(podiumZones(s).map(r=>r.scores[3]),[100,100,90]);
- assert.equal(general(s).rows.filter(r=>r.scores[3]===0).every(r=>r.position===5),true);
+ assert.deepEqual(podiumZones(s).map(r=>r.points),[1900,1900,1890]);
 });
 test('emergencia: empate en una misma mesa entre dos candidatos al podio no elimina ninguno',()=>{
- let s=emergencyScores(addEmergencyZone(createZones(teams),extra));
+ let s=seedEqual(emergencyScores(addEmergencyZone(createZones(teams),extra),[600,600,400,300,200,100]));
  const [m,n,p]=s.matches.filter(m=>m.round===4);
- s=saveZoneScore(s,m.id,{a:100,b:100});
- s=saveZoneScore(s,n.id,{a:90,b:80});
- s=saveZoneScore(s,p.id,{a:-10,b:-20});
- const g=pendingTies(s).find(g=>g.scope==='podio:interzonal');
+ s=saveZoneScore(s,m.id,{a:100,b:100});s=saveZoneScore(s,n.id,{a:90,b:80});s=saveZoneScore(s,p.id,{a:-10,b:-20});
+ const g=pendingTies(s).find(g=>g.scope==='podio:acumulado');
  assert.deepEqual(new Set(g.ids),new Set([m.a,m.b]));
  s=saveTie(s,g,{[m.a]:10,[m.b]:20});
  assert.deepEqual(podiumZones(s).map(r=>r.id),[m.b,m.a,n.a]);
 });
 test('emergencia: corregir clasificatoria elimina final incompatible y sus desempates',()=>{
- let s=emergencyScores(addEmergencyZone(createZones(teams),extra));
+ let s=seedEqual(emergencyScores(addEmergencyZone(createZones(teams),extra),[600,600,400,300,200,100]));
  const finals=s.matches.filter(m=>m.round===4),m=finals[0];
  s=saveZoneScore(s,m.id,{a:100,b:100});
  s=saveZoneScore(s,finals[1].id,{a:80,b:70});s=saveZoneScore(s,finals[2].id,{a:60,b:50});
- const g=pendingTies(s).find(g=>g.scope==='podio:interzonal');s=saveTie(s,g,{[m.a]:10,[m.b]:0});
+ const g=pendingTies(s).find(g=>g.scope==='podio:acumulado');s=saveTie(s,g,{[m.a]:10,[m.b]:0});
  const z=s.zones.find(z=>z.id===m.zone),rival=z.teamIds[1],x=byZone(s,z).find(m=>m.a===rival||m.b===rival);
  s=saveZoneScore(s,x.id,{a:x.a===rival?9000:x.score.a,b:x.b===rival?9000:x.score.b});
  assert.ok(s.matches.filter(m=>m.round===4).some(m=>m.a===rival||m.b===rival));
@@ -186,11 +186,73 @@ test('emergencia en ronda 3: conserva 25 resultados y no bloquea A–E por los p
 });
 
 test('emergencia: ranking ignora desempates del formato anterior y recalcula al corregir un resultado',()=>{
- let s=emergencyScores(addEmergencyZone(createZones(teams),extra));
+ let s=seedEqual(emergencyScores(addEmergencyZone(createZones(teams),extra),[600,600,400,300,200,100]));
  const [m,n,p]=s.matches.filter(m=>m.round===4);
- s=saveZoneScore(s,m.id,{a:100,b:90});s=saveZoneScore(s,n.id,{a:80,b:70});s=saveZoneScore(s,p.id,{a:100,b:50});
- s={...s,ties:[...s.ties,{scope:'podio',ids:[m.a,p.a],scores:{[m.a]:50,[p.a]:0}}]};
+ s=saveZoneScore(s,m.id,{a:100,b:100});s=saveZoneScore(s,n.id,{a:80,b:70});s=saveZoneScore(s,p.id,{a:100,b:50});
+ s={...s,ties:[...s.ties,{scope:'podio:interzonal',ids:[m.a,m.b],scores:{[m.a]:50,[m.b]:0}}]};
  assert.equal(podiumZones(s),undefined);
- s=saveZoneScore(s,p.id,{a:110,b:50});
- assert.deepEqual(podiumZones(s).map(r=>r.id),[p.a,m.a,m.b]);
+ s=saveZoneScore(s,m.id,{a:100,b:110});
+ assert.deepEqual(podiumZones(s).map(r=>r.id),[m.b,m.a,n.a]);
+});
+
+test('corregir el puntaje clasificatorio de F no borra finales ya jugadas si siguen los seis representantes',()=>{
+ let s=emergencyScores(addEmergencyZone(createZones(teams),extra),[800,700,600,500,900,450]);
+ const f=champions(s).find(r=>r.zone==='F'),pairs=s.matches.filter(m=>m.round===4);
+ for(const [i,m] of pairs.entries())s=saveZoneScore(s,m.id,{a:2000+i*100,b:m.b===f.id?2490:100+i});
+ const previous=s.matches.filter(m=>m.round===4);
+ const match=s.matches.find(m=>m.zone==='F'&&m.round===3&&(m.a===f.id||m.b===f.id));
+ s=saveZoneScore(s,match.id,{...match.score,[match.a===f.id?'a':'b']:5500});
+ assert.equal(interzoneFixturesLocked(s),true);
+ assert.deepEqual(s.matches.filter(m=>m.round===4),previous);
+ const row=general(s).rows.find(r=>r.id===f.id);
+ assert.equal(row.scores[3],previous.find(m=>m.a===f.id||m.b===f.id).score[previous.find(m=>m.a===f.id||m.b===f.id).a===f.id?'a':'b']);
+ assert.equal(scoreBreakdown(row).total,row.points);
+});
+
+test('F recupera su resultado real de historial y el podio se ordena por acumulado',()=>{
+ let s=emergencyScores(addEmergencyZone(createZones(teams),extra),[720,665,577,583,774,911]);
+ const reps=Object.fromEntries(champions(s).map(r=>[r.zone,r])),all=[...teams,...extra];
+ const findName=z=>all.find(t=>t.id===reps[z].id).name;
+ const m=s.matches.find(m=>m.round===4&&[m.zone,m.zoneB].includes('C'));
+ s=saveZoneScore(s,m.id,m.zone==='C'?{a:1625,b:355}:{a:355,b:1625});
+ const history=['Corrección · Finales invalidadas: inter-A-E '+findName('E')+' 2675 / '+findName('A')+' -200; inter-B-F '+findName('B')+' 2675 / '+findName('F')+' 2490'];
+ const candidate=recoverableInterzoneFinals(s,all,history);
+ assert.equal(candidate.length,2);
+ const original=structuredClone(s);
+ const restored=recoverInterzoneFinals(s,all,history);
+ assert.deepEqual(s,original);
+ assert.deepEqual(restored.matches.find(x=>x.id===m.id),s.matches.find(x=>x.id===m.id));
+ assert.deepEqual(general(restored).rows.map(r=>r.scores[3]),[2490,2675,2675,1625,355,-200]);
+ assert.equal(general(restored).rows[0].id,reps.F.id);
+ assert.deepEqual(podiumZones(restored).map(r=>r.id),[reps.F.id,reps.E.id,reps.B.id]);
+ assert.equal(recoverableInterzoneFinals(restored,all,history),undefined);
+ assert.equal(recoverableInterzoneFinals(s,all,[history[0].split('; ')[0]]),undefined);
+});
+
+test('puntaje de F por identificador de pareja, incluso si falta la etiqueta zoneB',()=>{
+ let s=emergencyScores(addEmergencyZone(createZones(teams),extra),[600,500,400,300,200,100]);
+ const f=champions(s).find(c=>c.zone==='F'),m=s.matches.find(m=>m.round===4&&m.b===f.id);
+ s=saveZoneScore(s,m.id,{a:100,b:2490});
+ s={...s,matches:s.matches.map(x=>x.id===m.id?{...x,zoneB:undefined}:x)};
+ const missing=s.matches.find(x=>x.id===m.id);
+ assert.equal(matchIncludesZone(s,missing,'F'),true);
+ const r=general(s).rows.find(r=>r.id===f.id);
+ assert.deepEqual(scoreBreakdown(r),{qualifying:300,final:2490,total:2790});
+});
+
+test('final de emergencia: tres mesas visibles sin importar el filtro y cruces descendentes por acumulado',()=>{
+ let s=emergencyScores(addEmergencyZone(createZones(teams),extra),[7195,6650,5770,5830,7735,6620]);
+ const ranked=interzoneRank(s).rows;
+ const finals=matchesForRound(s,4,'A');
+ assert.equal(finals.length,3);
+ assert.deepEqual(finals.map(m=>[m.a,m.b]),[[ranked[0].id,ranked[1].id],[ranked[2].id,ranked[3].id],[ranked[4].id,ranked[5].id]]);
+ assert.deepEqual(finals.map(m=>[m.zone,m.zoneB]),[['E','A'],['B','F'],['D','C']]);
+ for(const z of s.zones){assert.deepEqual(matchesForRound(s,4,z.id),finals);assert.equal(matchesForRound(s,3,z.id).length,2)}
+ s=saveZoneScore(s,finals[0].id,{a:2675,b:-200});
+ assert.deepEqual(matchesForRound(s,4,'F').map(m=>m.id),finals.map(m=>m.id));
+});
+test('modo normal conserva el filtro de zona en su cuarta ronda',()=>{
+ const s=normal(createZones(teams));
+ assert.equal(matchesForRound(s,4).length,5);
+ assert.equal(matchesForRound(s,4,'A').length,1);
 });
